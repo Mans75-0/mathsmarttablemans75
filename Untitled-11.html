@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>منصة ألعاب الرياضيات – ربط بواجهة API</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root{--bg:#0f172a;--card:#111827;--muted:#6b7280;--acc:#10b981;--acc2:#3b82f6;--err:#ef4444;--warn:#f59e0b}
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{margin:0;font-family:'Cairo',system-ui,-apple-system,Segoe UI,Roboto,Arial;background:linear-gradient(180deg,#0b1224,#0f172a 40%,#0b1224);color:#e5e7eb}
+    .container{max-width:1100px;margin:0 auto;padding:24px}
+    .card{background:linear-gradient(180deg,#0b0f1a,#0f172a);border:1px solid #1f2937;border-radius:20px;padding:20px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+    .title{font-size:28px;margin:0 0 8px;font-weight:700}
+    .subtitle{margin:0 0 16px;color:#9ca3af}
+    .grid{display:grid;gap:16px}
+    .grid-2{grid-template-columns:repeat(2,minmax(0,1fr))}
+    @media (max-width:900px){.grid-2{grid-template-columns:1fr}}
+    label{display:block;margin-bottom:6px;color:#cbd5e1}
+    input,select{width:100%;padding:12px 14px;border-radius:12px;border:1px solid #1f2937;background:#0b1020;color:#e5e7eb;outline:none}
+    input:focus,select:focus{border-color:#3b82f6;box-shadow:0 0 0 3px rgba(59,130,246,.25)}
+    .row{display:flex;gap:10px;flex-wrap:wrap}
+    .btn{padding:12px 16px;border-radius:12px;border:1px solid #1f2937;background:#111827;color:#e5e7eb;cursor:pointer;transition:.2s}
+    .btn:hover{transform:translateY(-1px);filter:brightness(1.1)}
+    .btn-primary{background:linear-gradient(90deg,#2563eb,#3b82f6);border-color:#1d4ed8}
+    .btn-success{background:linear-gradient(90deg,#059669,#10b981);border-color:#059669}
+    .btn-danger{background:linear-gradient(90deg,#b91c1c,#ef4444);border-color:#b91c1c}
+    .btn-warning{background:linear-gradient(90deg,#d97706,#f59e0b)}
+    .hidden{display:none}
+    .badge{display:inline-flex;align-items:center;gap:8px;border:1px solid #1f2937;background:#0b1020;border-radius:999px;padding:6px 10px;color:#cbd5e1}
+    .stack{display:flex;flex-direction:column;gap:10px}
+    .kbd{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;background:#0b1020;border:1px solid #1f2937;border-radius:7px;padding:2px 6px;color:#93c5fd}
+    .toast{position:fixed;inset-inline:0;top:16px;display:flex;justify-content:center;z-index:9999}
+    .toast .msg{background:#0b1020;border:1px solid #1f2937;padding:12px 14px;border-radius:14px;box-shadow:0 10px 40px rgba(0,0,0,.35)}
+    .msg.success{border-color:#065f46}
+    .msg.error{border-color:#7f1d1d}
+    .msg.warn{border-color:#92400e}
+    .panel{background:#0b1020;border:1px solid #1f2937;border-radius:16px;padding:12px}
+    .leader-item{display:flex;justify-content:space-between;align-items:center;border:1px dashed #1f2937;background:linear-gradient(90deg,rgba(59,130,246,.08),transparent);padding:10px 12px;border-radius:12px}
+    .muted{color:#94a3b8}
+    .score{font-weight:700}
+    .divider{height:1px;background:#1f2937;margin:10px 0}
+    .mini{font-size:12px;color:#9ca3af}
+  </style>
+</head>
+<body>
+  <div class="toast hidden" id="toast"><div class="msg" id="toastMsg"></div></div>
+  <div class="container">
+    <header class="card" style="margin-bottom:16px">
+      <div class="row" style="align-items:center;justify-content:space-between">
+        <div>
+          <h1 class="title">منصة ألعاب الرياضيات</h1>
+          <p class="subtitle">نسخة الواجهة المعدلة للربط مع <span class="kbd">/api</span> (بديل عن LocalStorage)</p>
+        </div>
+        <div class="row">
+          <button class="btn" id="btnShowLogin">تسجيل الدخول</button>
+          <button class="btn" id="btnShowRegister">إنشاء حساب</button>
+          <button class="btn btn-danger hidden" id="btnLogout">تسجيل الخروج</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- لوحتا التسجيل/الدخول -->
+    <section class="grid grid-2" id="authSection">
+      <div class="card" id="loginCard">
+        <h2 class="title" style="font-size:22px">تسجيل الدخول</h2>
+        <div class="grid">
+          <div>
+            <label>اسم المستخدم</label>
+            <input id="loginUsername" placeholder="مثال: ahmed99" />
+          </div>
+          <div>
+            <label>كلمة المرور</label>
+            <input id="loginPassword" type="password" placeholder="••••••••" />
+          </div>
+        </div>
+        <div class="row" style="margin-top:12px">
+          <button class="btn btn-primary" id="loginBtn">دخول</button>
+        </div>
+      </div>
+
+      <div class="card" id="registerCard">
+        <h2 class="title" style="font-size:22px">إنشاء حساب جديد</h2>
+        <div class="grid grid-2">
+          <div class="stack">
+            <label>الاسم</label>
+            <input id="studentName" placeholder="الاسم الكامل" />
+          </div>
+          <div class="stack">
+            <label>اسم المستخدم</label>
+            <input id="registerUsername" placeholder="اسم مستخدم فريد" />
+          </div>
+          <div class="stack">
+            <label>كلمة المرور</label>
+            <input id="registerPassword" type="password" placeholder="كلمة مرور" />
+          </div>
+          <div class="stack">
+            <label>الصف الدراسي</label>
+            <select id="studentGrade">
+              <option value="">اختر الصف</option>
+              <option>الثالث</option>
+              <option>الرابع</option>
+              <option>الخامس</option>
+              <option>السادس</option>
+            </select>
+          </div>
+          <div class="stack" style="grid-column:1/-1">
+            <label>المدرسة</label>
+            <input id="studentSchool" placeholder="اسم المدرسة" />
+          </div>
+        </div>
+        <div class="row" style="margin-top:12px">
+          <button class="btn btn-success" id="registerBtn">إنشاء الحساب</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- منطقة المستخدم بعد الدخول -->
+    <section class="hidden" id="appSection">
+      <div class="card" style="margin-bottom:16px">
+        <div class="row" style="justify-content:space-between;align-items:center">
+          <div class="row" style="gap:12px;align-items:center">
+            <span class="badge">👤 <b id="displayName">—</b></span>
+            <span class="badge">🎓 <span id="displayGrade">—</span></span>
+            <span class="badge">🏫 <span id="displaySchool">—</span></span>
+          </div>
+          <div class="row" style="gap:12px;align-items:center">
+            <span class="badge">⭐ المجموع: <b id="totalScore">0</b></span>
+            <button class="btn" id="openLeaderboard">لوحة الشرف</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- لعبة حساب ذكية (مثال مبسّط لربط الحفظ) -->
+      <div class="card">
+        <h2 class="title" style="font-size:22px">لعبة الحساب السريعة (مثال)</h2>
+        <p class="muted">هذا مثال مبسط يُظهر آلية حفظ النتائج عبر API. يمكنك ربط نفس الدوال مع ألعابك الفعلية.</p>
+        <div class="panel">
+          <div id="questionBox" class="title" style="font-size:26px;letter-spacing:1px">—</div>
+          <div class="row" style="margin-top:10px">
+            <input id="answerInput" placeholder="الإجابة" style="max-width:220px"/>
+            <button class="btn btn-primary" id="checkBtn">تحقق</button>
+            <button class="btn" id="nextBtn">سؤال جديد</button>
+          </div>
+          <div class="divider"></div>
+          <div class="row" style="gap:16px">
+            <span class="badge">✅ صحيحة: <b id="okCnt">0</b></span>
+            <span class="badge">❌ خاطئة: <b id="badCnt">0</b></span>
+            <span class="badge">🎯 الدقة: <b id="accPct">0%</b></span>
+            <span class="badge">🏆 نتيجة الجولة: <b id="roundScore">0</b></span>
+          </div>
+          <div class="row" style="margin-top:12px">
+            <button class="btn btn-success" id="saveRoundBtn">حفظ النتيجة</button>
+          </div>
+          <p class="mini">تلميح: استخدم <span class="kbd">Enter</span> للإجابة بسرعة.</p>
+        </div>
+      </div>
+
+      <!-- لوحة الشرف -->
+      <div class="card hidden" id="leaderCard" style="margin-top:16px">
+        <div class="row" style="justify-content:space-between;align-items:center">
+          <h3 class="title" style="font-size:20px;margin:0">لوحة الشرف</h3>
+          <button class="btn" id="closeLeader">إخفاء</button>
+        </div>
+        <div class="divider"></div>
+        <div id="leaderboardContent" class="stack"></div>
+      </div>
+    </section>
+  </div>
+
+<script>
+/**
+ * إعدادات أساسية
+ * غيّر BASE_URL إذا كان الخادم يعمل على نطاق أو منفذ مختلف.
+ */
+const BASE_URL = '';// مثال: '' مع نفس النطاق، أو 'http://localhost:3000'
+let authToken = null; // إذا كان الخادم يعيد JWT، سنخزّنه هنا
+
+// حالة اللعبة المبسطة (مثال)
+let currentUser = null;
+let totalScore = 0;
+let currentGame = 'QuickMath';
+let gameScore = 0;
+let totalQuestions = 0;
+let correctAnswers = 0;
+let wrongAnswers = 0;
+
+// عناصر DOM مختصرة
+const el = id => document.getElementById(id);
+
+// توست إشعار بسيط
+function toast(text, type='info'){
+  const box = el('toast');
+  const msg = el('toastMsg');
+  msg.className = 'msg ' + (type==='success'?'success':type==='error'?'error':type==='warn'?'warn':'');
+  msg.textContent = text;
+  box.classList.remove('hidden');
+  clearTimeout(toast._t);
+  toast._t = setTimeout(()=> box.classList.add('hidden'), 2200);
+}
+
+/**
+ * طبقة API: جميع الاستدعاءات إلى الخادم الخلفي
+ * المتوقع وجود المسارات:
+ * POST /api/register {name,username,password,grade,school}
+ * POST /api/login    {username,password} -> {status,user,token?}
+ * POST /api/save-score {username,score,game,accuracy}
+ * GET  /api/leaderboard -> [{name,game,score,accuracy,date}]
+ */
+async function api(path, {method='GET', body=null}={}){
+  const headers = {'Content-Type':'application/json'};
+  if(authToken){ headers['Authorization'] = 'Bearer ' + authToken; }
+  const res = await fetch((BASE_URL + path) || path, {method, headers, body: body? JSON.stringify(body): undefined});
+  let data = null; try{ data = await res.json(); }catch{ /* قد يعيد الخادم نصًا */ }
+  if(!res.ok){ throw new Error(data && (data.message||data.error) || ('HTTP '+res.status)); }
+  return data;
+}
+
+async function registerUser(){
+  const name = el('studentName').value.trim();
+  const username = el('registerUsername').value.trim();
+  const password = el('registerPassword').value.trim();
+  const grade = el('studentGrade').value;
+  const school = el('studentSchool').value.trim();
+  if(!name||!username||!password||!grade||!school) return toast('يرجى تعبئة جميع الحقول','error');
+  try{
+    const r = await api('/api/register',{method:'POST', body:{name,username,password,grade,school}});
+    if(r && r.status==='success'){
+      toast('تم إنشاء الحساب. يمكنك تسجيل الدخول الآن','success');
+      el('btnShowLogin').click();
+    }else{ toast('تعذّر إنشاء الحساب','error'); }
+  }catch(e){ toast(e.message||'خطأ في التسجيل','error'); }
+}
+
+async function loginUser(){
+  const username = el('loginUsername').value.trim();
+  const password = el('loginPassword').value.trim();
+  if(!username||!password) return toast('أدخل اسم المستخدم وكلمة المرور','error');
+  try{
+    const r = await api('/api/login',{method:'POST', body:{username,password}});
+    if(r && r.status==='success'){
+      currentUser = r.user; // {id,name,username,grade,school,totalScore}
+      authToken = r.token || null; // إن وُجد
+      totalScore = currentUser.totalScore || 0;
+      el('displayName').textContent = currentUser.name;
+      el('displayGrade').textContent = currentUser.grade;
+      el('displaySchool').textContent = currentUser.school;
+      el('totalScore').textContent = totalScore;
+      toast('مرحباً '+currentUser.name,'success');
+      el('authSection').classList.add('hidden');
+      el('appSection').classList.remove('hidden');
+      el('btnLogout').classList.remove('hidden');
+    }else{
+      toast('بيانات الدخول غير صحيحة','error');
+    }
+  }catch(e){ toast(e.message||'تعذّر تسجيل الدخول','error'); }
+}
+
+function logout(){
+  currentUser = null; authToken = null; totalScore = 0;
+  el('authSection').classList.remove('hidden');
+  el('appSection').classList.add('hidden');
+  el('btnLogout').classList.add('hidden');
+}
+
+// لعبة مبسطة
+function newQuestion(){
+  const a = Math.floor(Math.random()*10)+1;
+  const b = Math.floor(Math.random()*10)+1;
+  const ops = ['+','-','×'];
+  const op = ops[Math.floor(Math.random()*ops.length)];
+  let ans = 0; if(op==='+') ans=a+b; else if(op==='-') ans=a-b; else ans=a*b;
+  newQuestion._answer = ans;
+  el('questionBox').textContent = `${a} ${op} ${b} = ?`;
+  el('answerInput').value='';
+  el('answerInput').focus();
+}
+
+function checkAnswer(){
+  const val = Number(el('answerInput').value.trim());
+  if(Number.isNaN(val)) return toast('اكتب رقمًا صحيحًا','warn');
+  totalQuestions++;
+  if(val === newQuestion._answer){ correctAnswers++; gameScore += 10; toast('إجابة صحيحة ✔','success'); }
+  else { wrongAnswers++; gameScore = Math.max(0, gameScore-3); toast('إجابة خاطئة ✖','warn'); }
+  const acc = totalQuestions? Math.round((correctAnswers/totalQuestions)*100): 0;
+  el('okCnt').textContent = String(correctAnswers);
+  el('badCnt').textContent = String(wrongAnswers);
+  el('accPct').textContent = acc + '%';
+  el('roundScore').textContent = String(gameScore);
+}
+
+async function saveScore(){
+  if(!currentUser) return toast('سجّل الدخول أولاً','error');
+  const accuracy = totalQuestions? Math.round((correctAnswers/totalQuestions)*100):0;
+  try{
+    const r = await api('/api/save-score',{method:'POST', body:{username: currentUser.username, score: gameScore, game: currentGame, accuracy}});
+    if(r && r.status==='success'){
+      toast('تم حفظ النتيجة','success');
+      // يمكن للخادم تحديث مجموع النقاط وإعادته
+      if(r.totalScore!==undefined){ totalScore = r.totalScore; el('totalScore').textContent = totalScore; }
+      // إعادة ضبط الجولة
+      gameScore = 0; totalQuestions = 0; correctAnswers = 0; wrongAnswers = 0;
+      el('okCnt').textContent='0'; el('badCnt').textContent='0'; el('accPct').textContent='0%'; el('roundScore').textContent='0';
+    }else{ toast('تعذّر الحفظ','error'); }
+  }catch(e){ toast(e.message||'خطأ أثناء الحفظ','error'); }
+}
+
+async function showLeaderboard(){
+  try{
+    const rows = await api('/api/leaderboard');
+    const box = el('leaderboardContent');
+    if(!rows || !rows.length){ box.innerHTML = '<div class="muted">لا توجد نتائج بعد.</div>'; }
+    else{
+      box.innerHTML = rows.map((r, i)=> `
+        <div class="leader-item">
+          <div>
+            <div><b>${i+1}. ${r.name || r.username}</b></div>
+            <div class="mini muted">${r.game || ''} · الدقة ${r.accuracy ?? '-'}%</div>
+          </div>
+          <div class="score">${r.score} نقطة</div>
+        </div>
+      `).join('');
+    }
+    el('leaderCard').classList.remove('hidden');
+  }catch(e){ toast(e.message||'تعذّر جلب لوحة الشرف','error'); }
+}
+
+function hideLeaderboard(){ el('leaderCard').classList.add('hidden'); }
+
+// ربط الأحداث
+el('registerBtn').addEventListener('click', registerUser);
+el('loginBtn').addEventListener('click', loginUser);
+el('btnLogout').addEventListener('click', logout);
+
+el('btnShowLogin').addEventListener('click', ()=>{
+  el('registerCard').classList.add('hidden');
+  el('loginCard').classList.remove('hidden');
+});
+
+el('btnShowRegister').addEventListener('click', ()=>{
+  el('loginCard').classList.add('hidden');
+  el('registerCard').classList.remove('hidden');
+});
+
+// لعبة
+el('nextBtn').addEventListener('click', newQuestion);
+el('checkBtn').addEventListener('click', checkAnswer);
+
+el('answerInput').addEventListener('keydown', (e)=>{ if(e.key==='Enter'){ checkAnswer(); } });
+
+el('saveRoundBtn').addEventListener('click', saveScore);
+el('openLeaderboard').addEventListener('click', showLeaderboard);
+el('closeLeader').addEventListener('click', hideLeaderboard);
+
+// تهيئة أولية
+newQuestion();
+</script>
+</body>
+</html>
